@@ -1,0 +1,13 @@
+q_id,config,model,final_answer,correct,abstained,revisions,initial_category,final_category,retrieval_calls,generation_calls,tokens,doc_ids,latency_s,error
+EX1,baseline,example,The library opens at 8am.,1,0,0,concepts,concepts,1,1,10,c1,0.0,
+EX1,revise_sim_only,example,The library opens at 8am.,1,0,0,concepts,concepts,2,1,10,c1,0.0,
+EX1,revise_contra_only,example,The library opens at 8am.,1,0,0,concepts,concepts,2,2,20,c1,0.0,
+EX1,revise_full,example,The library opens at 8am.,1,0,0,concepts,concepts,2,2,20,c1,0.0,
+EX2,baseline,example,Enrollment closes March 1.,0,0,0,concepts,concepts,1,1,10,c1,0.0,
+EX2,revise_sim_only,example,Enrollment closes March 1.,0,0,0,concepts,concepts,2,1,10,c1,0.0,
+EX2,revise_contra_only,example,Enrollment closes April 15.,1,0,1,concepts,qa_pairs,3,4,40,q1,0.0,
+EX2,revise_full,example,Enrollment closes April 15.,1,0,1,concepts,qa_pairs,3,4,40,q1,0.0,
+EX3,baseline,example,I don't know.,1,1,0,web_pages,web_pages,3,1,0,,0.0,
+EX3,revise_sim_only,example,I don't know.,1,1,0,concepts,concepts,3,3,0,,0.0,
+EX3,revise_contra_only,example,I don't know.,1,1,0,concepts,concepts,3,3,0,,0.0,
+EX3,revise_full,example,I don't know.,1,1,0,concepts,concepts,3,3,0,,0.0,

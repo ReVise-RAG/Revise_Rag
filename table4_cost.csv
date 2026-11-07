@@ -1,0 +1,5 @@
+config,Retrieval_calls,Generation_calls,Tokens,Latency_mean_s,Latency_median_s,Errored rows
+baseline,2.84,1.0,608.91,1.93,1.81,0
+revise_contra_only,3.16,2.57,1913.43,4.12,4.04,0
+revise_full,3.21,3.29,2618.37,5.75,5.66,0
+revise_sim_only,3.16,1.82,1386.38,2.49,2.24,0

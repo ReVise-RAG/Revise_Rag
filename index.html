@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ReVise-RAG</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Newsreader:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FAF7F2; --ink: #1C2321; --indigo: #2B3A55; --teal: #3E7C59; --ochre: #C97A2B; --rust: #9B4D3F;
+    --line: rgba(28,35,33,0.14); --muted: #6B6459;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --paper: #16181A; --ink: #EDEAE2; --indigo: #9DB0D6; --line: rgba(237,234,226,0.16); --muted: #A6A095; }
+  }
+  :root[data-theme="dark"] { --paper: #16181A; --ink: #EDEAE2; --indigo: #9DB0D6; --line: rgba(237,234,226,0.16); --muted: #A6A095; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Public Sans', system-ui, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 2.4rem 1.4rem 3rem; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 1.6rem; margin-bottom: 1.8rem; }
+  .mark { font-family: 'Newsreader', serif; font-style: italic; font-weight: 600; font-size: 1.5rem; }
+  .mark span { font-style: normal; color: var(--muted); font-size: .95rem; font-family: 'Public Sans', sans-serif; margin-left: .6rem; }
+  .ask-row { display: flex; gap: .6rem; margin-top: 1.5rem; }
+  input[type=text] { flex: 1; font-family: 'Newsreader', serif; font-size: 1.15rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink); }
+  input[type=text]:focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
+  button.ask { font-family: inherit; font-weight: 600; font-size: .95rem; padding: 0 1.4rem; background: var(--indigo); color: var(--paper); border: none; border-radius: 3px; cursor: pointer; }
+  button.ask:disabled { opacity: .6; cursor: wait; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+  .chip { font-size: .82rem; padding: .35rem .75rem; border: 1px solid var(--line); border-radius: 20px; background: transparent; color: var(--muted); cursor: pointer; font-family: inherit; }
+  .chip:hover { border-color: var(--indigo); color: var(--indigo); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  @media (max-width: 760px) { .split { grid-template-columns: 1fr; } .lane + .lane { border-top: 1px solid var(--line); border-left: none; } }
+  .lane { padding: 1.4rem; min-width: 0; }
+  .lane + .lane { border-left: 1px solid var(--line); }
+  .lane-label { font-size: .75rem; font-weight: 600; color: var(--muted); margin-bottom: .9rem; }
+  .lane-label.rev { color: var(--indigo); }
+  .answer { font-family: 'Newsreader', serif; font-size: 1.05rem; line-height: 1.55; min-height: 4.2em; overflow-wrap: anywhere; }
+  .answer.placeholder { color: var(--muted); font-style: italic; }
+  .answer .old { text-decoration: line-through; color: var(--muted); display: block; margin-bottom: .4rem; }
+  .src { margin-top: .9rem; font-size: .82rem; color: var(--muted); }
+  .src a { color: var(--indigo); }
+  details { margin-top: .5rem; }
+  .passage { font-size: .8rem; line-height: 1.45; margin: .4rem 0; overflow-wrap: anywhere; }
+  .trace { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .step { display: flex; gap: .7rem; padding: .4rem 0; font-size: .86rem; opacity: 0; transform: translateY(4px); transition: opacity .35s ease, transform .35s ease; }
+  .step.show { opacity: 1; transform: none; }
+  .dot { width: .55rem; height: .55rem; border-radius: 50%; margin-top: .35rem; flex-shrink: 0; background: var(--muted); }
+  .dot.pass { background: var(--teal); } .dot.revise { background: var(--ochre); } .dot.abstain { background: var(--rust); }
+  .step b { font-weight: 600; } .step .note { color: var(--muted); overflow-wrap: anywhere; }
+  .footer-strip { display: flex; gap: 1.6rem; flex-wrap: wrap; margin-top: 1.3rem; padding: .85rem 1.4rem; border: 1px solid var(--line); border-radius: 4px; font-size: .82rem; color: var(--muted); }
+  .footer-strip b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">ReVise-RAG <span>verifier-guided institutional retrieval</span></div>
+    <div class="ask-row">
+      <input id="q" type="text" placeholder="Ask a question about the knowledge base" />
+      <button class="ask" id="go">Ask</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div class="split">
+    <div class="lane">
+      <div class="lane-label">STANDARD RETRIEVAL (baseline)</div>
+      <div class="answer placeholder" id="baseAns">Ask a question to see both systems respond.</div>
+      <div class="src" id="baseSrc"></div>
+    </div>
+    <div class="lane">
+      <div class="lane-label rev">REVISE-RAG (verified)</div>
+      <div class="answer placeholder" id="revAns">Ask a question to see both systems respond.</div>
+      <div class="src" id="revSrc"></div>
+      <div class="trace" id="trace"></div>
+    </div>
+  </div>
+
+  <div class="footer-strip">
+    <div>Retrieval calls: <b id="calls">&ndash;</b></div>
+    <div>Generation calls: <b id="gens">&ndash;</b></div>
+    <div>Latency: <b id="lat">&ndash;</b></div>
+    <div>Revisions: <b id="revs">&ndash;</b></div>
+  </div>
+</div>
+
+<script>
+const PRESETS = ["Edit this preset question", "Edit this second preset question"];   // replace with real questions from your set
+
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function clip(s, n) { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
+
+function renderAnswer(box, srcBox, result, struck) {
+  box.className = "answer";
+  box.textContent = "";
+  if (struck) box.appendChild(el("span", "old", struck));
+  box.appendChild(document.createTextNode(result.answer));
+  srcBox.textContent = "";
+  const sources = result.sources || [];
+  if (!sources.length) return;
+  const s = sources[0];
+  srcBox.appendChild(document.createTextNode("Source: "));
+  if (/^https?:\/\//.test(s.url)) {
+    const a = el("a", null, s.title || s.doc_id);
+    a.href = s.url; a.target = "_blank"; a.rel = "noopener";
+    srcBox.appendChild(a);
+  } else {
+    srcBox.appendChild(document.createTextNode(s.doc_id));
+  }
+  const det = el("details");
+  det.appendChild(el("summary", null, "Evidence passages"));
+  sources.forEach(p => det.appendChild(el("p", "passage", "[" + p.doc_id + "] " + p.text)));
+  srcBox.appendChild(det);
+}
+
+function describe(t) {
+  if (t.step === "propose") return ["Checked " + t.category, "Candidate: " + clip(t.answer, 140), ""];
+  if (t.step === "verify") {
+    const cls = { RETAIN: "pass", REVISE: "revise", ABSTAIN: "abstain" }[t.decision] || "";
+    return ["Verified against " + t.against + ": " + t.decision, clip(t.rationale, 160), cls];
+  }
+  if (t.step === "revise") return ["Revised answer", "Now answering from " + t.category, "revise"];
+  if (t.step === "commit") return ["Committed", "Final source category: " + t.category, "pass"];
+  if (t.step === "abstain") return ["Flagged as uncertain", "Sources disagree and neither is clearly authoritative", "abstain"];
+  return [t.step, "", ""];
+}
+
+function reset() {
+  ["baseAns", "revAns"].forEach(id => { $(id).className = "answer placeholder"; $(id).textContent = "Working\u2026"; });
+  ["baseSrc", "revSrc", "trace"].forEach(id => { $(id).textContent = ""; });
+  ["calls", "gens", "lat", "revs"].forEach(id => { $(id).textContent = "\u2013"; });
+}
+
+async function run(q) {
+  q = (q === undefined ? $("q").value : q).trim();
+  if (!q) return;
+  $("q").value = q;
+  $("go").disabled = true; $("go").textContent = "Working\u2026";
+  reset();
+  try {
+    const res = await fetch("/ask?q=" + encodeURIComponent(q));
+    if (!res.ok) throw new Error("Server returned " + res.status);
+    const data = await res.json();
+    const b = data.baseline, r = data.revise;
+    renderAnswer($("baseAns"), $("baseSrc"), b);
+    const trace = $("trace");
+    r.trace.forEach((t, i) => {
+      const [label, note, cls] = describe(t);
+      const step = el("div", "step");
+      step.appendChild(el("div", "dot " + cls));
+      const body = el("div");
+      body.appendChild(el("b", null, label));
+      body.appendChild(el("br"));
+      body.appendChild(el("span", "note", note));
+      step.appendChild(body);
+      trace.appendChild(step);
+      setTimeout(() => step.classList.add("show"), 150 + i * 420);
+    });
+    setTimeout(() => {
+      const first = r.trace.find(t => t.step === "propose");
+      renderAnswer($("revAns"), $("revSrc"), r, r.revisions > 0 && first ? first.answer : null);
+      $("calls").textContent = r.retrieval_calls;
+      $("gens").textContent = r.generation_calls;
+      $("lat").textContent = r.latency_s + "s";
+      $("revs").textContent = r.revisions;
+    }, 150 + r.trace.length * 420 + 200);
+  } catch (e) {
+    $("baseAns").textContent = "Error: " + e.message;
+    $("revAns").textContent = "Error: " + e.message;
+  } finally {
+    $("go").disabled = false; $("go").textContent = "Ask";
+  }
+}
+
+$("go").addEventListener("click", () => run());
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+PRESETS.forEach(p => {
+  const c = el("button", "chip", p);
+  c.addEventListener("click", () => run(p));
+  $("chips").appendChild(c);
+});
+</script>
+</body>
+</html>

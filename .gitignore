@@ -1,0 +1,5 @@
+.env
+revise-env/
+.venv/
+__pycache__/
+*.pyc

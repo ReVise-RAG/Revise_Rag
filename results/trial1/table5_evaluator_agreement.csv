@@ -1,0 +1,3 @@
+Evaluator,Reviewed rows,Agreement with human (%),"Marked correct, human says wrong","Marked wrong, human says correct"
+Rule-based (normalized key facts),0,,0,0
+LLM judge,0,,0,0

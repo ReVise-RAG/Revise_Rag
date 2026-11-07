@@ -1,0 +1,7 @@
+config,subset,N,Accuracy,Abstention,Error correction
+baseline,conflict,17,35.3,11.8,
+baseline,insufficient,5,80.0,80.0,
+baseline,ordinary,144,62.5,34.0,
+revise_full,conflict,17,58.8,5.9,54.5
+revise_full,insufficient,5,80.0,80.0,0.0
+revise_full,ordinary,144,77.1,16.7,44.4
